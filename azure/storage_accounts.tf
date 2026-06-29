@@ -1,5 +1,5 @@
 resource "azurerm_storage_account" "vms_boot_diagnostics_storage" {
-  name                     = "storage-${var.subscription_id}"
+  name                     = "storage${var.storage_name}"
   resource_group_name      = azurerm_resource_group.RG1.name
   location                 = azurerm_resource_group.RG1.location
   account_tier             = "Standard"
