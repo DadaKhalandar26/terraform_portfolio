@@ -9,8 +9,8 @@ terraform {
 }
 
 provider "google" {
-  project                     = "project-b0cfd26d-ee51-44b4-982"
-  region                      = "asia-south2"
-  zone                        = "asia-south2-a"
-  impersonate_service_account = "terraform-account@project-b0cfd26d-ee51-44b4-982.iam.gserviceaccount.com"
+  project                     = var.project_id
+  region                      = var.region
+  zone                        = var.zone
+  impersonate_service_account = var.impersonate_service_account
 }

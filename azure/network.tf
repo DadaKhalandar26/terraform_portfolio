@@ -3,17 +3,20 @@ resource "azurerm_network_security_group" "terrafomr_vnet_security_group" {
   name                = "terraform-security-group"
   location            = azurerm_virtual_network.terrafomr_vnet.location
   resource_group_name = azurerm_resource_group.RG1.name
+  # RDP to VM1 only from the operator's trusted range (no "any" source)
   security_rule {
-    name                       = "terraform_security_rule"
+    name                       = "allow-rdp-from-admin"
     priority                   = 1000
     direction                  = "Inbound"
     access                     = "Allow"
     protocol                   = "Tcp"
     source_port_range          = "*"
-    destination_port_range     = "*"
-    source_address_prefix      = "*"
+    destination_port_range     = "3389"
+    source_address_prefixes    = var.admin_source_cidrs
     destination_address_prefix = "*"
   }
+  # Traffic between the peered VNets is allowed by Azure's default AllowVnetInBound rule;
+  # everything else from the Internet hits the default DenyAllInBound rule.
 }
 
 #West US terraform security group
@@ -21,15 +24,16 @@ resource "azurerm_network_security_group" "test_vnet_security_group" {
   name                = "test-security-group"
   location            = "West US"
   resource_group_name = azurerm_resource_group.RG1.name
+  # VM2 has no public IP: SSH is reachable only from inside the peered VNets
   security_rule {
-    name                       = "test123"
+    name                       = "allow-ssh-from-vnet"
     priority                   = 1000
     direction                  = "Inbound"
     access                     = "Allow"
     protocol                   = "Tcp"
     source_port_range          = "*"
-    destination_port_range     = "*"
-    source_address_prefix      = "*"
+    destination_port_range     = "22"
+    source_address_prefix      = "VirtualNetwork"
     destination_address_prefix = "*"
   }
 }

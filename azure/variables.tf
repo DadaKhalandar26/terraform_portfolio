@@ -28,7 +28,7 @@ variable "images" {
     ubuntu_2404 = {
       publisher = "Canonical"
       offer     = "ubuntu-24_04-lts"
-      sku       = "server"          # Gen2; use "server-gen1" for Gen1
+      sku       = "server" # Gen2; use "server-gen1" for Gen1
     }
     ubuntu_2204 = {
       publisher = "Canonical"
@@ -60,11 +60,23 @@ variable "vm_sizes" {
 
 variable "ip_address_allocation" {
   description = "IP address allocation type static or dynmic"
-  type = list(string)
-  default = [ "Dynamic", "Static" ]
+  type        = list(string)
+  default     = ["Dynamic", "Static"]
 }
 
 variable "storage_name" {
   description = "storage_name"
-  type = string
+  type        = string
+}
+
+variable "admin_source_cidrs" {
+  description = "Public CIDRs allowed to RDP to VM1, e.g. [\"203.0.113.10/32\"]. Never use 0.0.0.0/0."
+  type        = list(string)
+
+  validation {
+    condition = length(var.admin_source_cidrs) > 0 && alltrue([
+      for c in var.admin_source_cidrs : can(cidrhost(c, 0)) && c != "0.0.0.0/0" && c != "*"
+    ])
+    error_message = "admin_source_cidrs must be one or more valid CIDRs and must not be 0.0.0.0/0."
+  }
 }

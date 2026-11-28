@@ -46,11 +46,20 @@ Two independent stacks: a multi-region **Azure** hub of peered VNets with Window
 | VM2 | Ubuntu 24.04 LTS, `Standard_D2s_v3`, boot diagnostics to a storage account |
 | Outputs | `VM1_IP_Address`, `VM2_IP_Address` (private IPs) |
 
+**Security rules (least privilege):**
+
+| NSG | Inbound allowed | Everything else |
+|---|---|---|
+| `terraform-security-group` (VM1) | RDP `3389/tcp` only from `admin_source_cidrs` (validated: `0.0.0.0/0` is rejected) | Azure default `DenyAllInBound` |
+| `test-security-group` (VM2) | SSH `22/tcp` only from `VirtualNetwork` — VM2 has no public IP | Azure default `DenyAllInBound` |
+
+Traffic between the peered VNets uses Azure's default `AllowVnetInBound` rule.
+
 **Reusable inputs** (`variables.tf`): an image catalog keyed by friendly name (`ubuntu_2404`, `ubuntu_2204`, `windows_2022`, `rhel_9`) and VM size presets (`small` / `medium` / `large`), so resources never hard-code SKUs.
 
 ## GCP stack
 
-An auto-mode VPC (`terraform-network`) and an `e2-micro` Debian 11 instance with an ephemeral external IP, deployed in `asia-south2`. Authentication uses **service-account impersonation** instead of a downloaded key file.
+An auto-mode VPC (`terraform-network`) and an `e2-micro` Debian 11 instance with an ephemeral external IP, deployed in `asia-south2` by default. Authentication uses **service-account impersonation** instead of a downloaded key file. Project, service account, region and zone are all input variables — nothing account-specific is committed.
 
 ## Usage
 
@@ -63,6 +72,7 @@ subscription_id   = "<your-subscription-id>"
 vm_admin_username = "<admin-user>"
 vm_admin_password = "<strong-password>"
 storage_name      = "<globally-unique-suffix>"
+admin_source_cidrs = ["<your-public-ip>/32"]
 EOF
 
 terraform init
@@ -73,18 +83,28 @@ terraform destroy          # tear down when finished
 
 Secrets are declared `sensitive = true` and supplied only through `terraform.tfvars` or `TF_VAR_*` environment variables. `.gitignore` excludes `*.tfvars`, `*.tfstate*`, `.terraform`, `plans/` and `ssh-keys/`.
 
-For GCP, edit the project and service account in `gcp/providers.tf`, then run the same `init` / `plan` / `apply` steps inside `gcp/`.
+For GCP:
+
+```bash
+cd gcp
+cat > terraform.tfvars <<'EOF'      # git-ignored
+project_id                  = "<your-project-id>"
+impersonate_service_account = "<sa-name>@<your-project-id>.iam.gserviceaccount.com"
+# region = "asia-south2"            # optional overrides
+# zone   = "asia-south2-a"
+EOF
+
+terraform init && terraform plan -out plans/gcp.tfplan && terraform apply plans/gcp.tfplan
+```
 
 ## Known limitations
 
-- Both NSGs allow inbound TCP on all ports from any source — tighten to specific ports and source prefixes before reusing.
 - VMs use password authentication; SSH keys / Azure Bastion would be preferred.
 - State is local; a remote backend (Azure Storage / GCS) with locking is the next step.
-- GCP project and region are set directly in the provider block rather than as variables.
 
 ## Roadmap
 
-- Restrict NSG rules and move to SSH-key auth
+- Move to SSH-key auth / Azure Bastion
 - Remote state backend with locking
 - Split into reusable modules (network, compute)
 - CI: `terraform fmt -check`, `validate` and `tflint` on every push
